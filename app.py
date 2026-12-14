@@ -1,13 +1,12 @@
+import os
 import streamlit as st
-import json
-import zipfile
-import io
-from core.generator import generate_agent_package, enhance_idea
+from core.demo import demo_package
+from core.generator import generate_agent_package, enhance_idea_stream, create_client
 from core.evaluator import evaluate_agent
 from components.blueprint_card import render_blueprint_card
 from components.sandbox import render_sandbox
 from components.arena import render_arena
-
+from components.governance_panel import render_governance
 st.set_page_config(
     page_title="Codex Empower Zero",
     page_icon="⚡",
@@ -36,7 +35,7 @@ st.markdown("""
 translations = {
     "English": {
         "title": "Codex Empower Zero Framework ⚡",
-        "subtitle": "Just describe your idea in plain English. We'll build your custom AI agent in 30 seconds, complete with anti-fail guardrails and copy-paste code!",
+        "subtitle": "Design, test and export a locally reviewable AI agent package.",
         "config": "### ⚙️ Configuration",
         "templates_title": "### 📚 Templates Gallery",
         "custom": "Custom...",
@@ -66,12 +65,12 @@ translations = {
 3. **🛠️ Where to paste them**:
    - **For ChatGPT / Claude Web**: Copy the text from `system_prompt.md` and paste it into ChatGPT's "Custom Instructions" or Claude's "Projects" system prompt.
    - **For Python Developers**: Run the `starter_openai.py` script locally to get a terminal-based chatbot.
-   - **For Cursor / Windsurf Users**: Drop the `AGENTS.md` file into your project's root folder. The AI IDE will read it and automatically follow the agent rules.
+   - **For AI coding tools**: Review `AGENTS.md` before placing it in a project. Instructions are not an enforcement mechanism.
 """
     },
     "简体中文": {
         "title": "Codex 零代码赋能框架 ⚡",
-        "subtitle": "只要会说大白话，30秒帮你捏出一个专属 AI 助手。防翻车规则、测试边界、傻瓜式启动代码一次性全打包！",
+        "subtitle": "用自然语言设计、测试和导出可审核的智能体工程包。",
         "config": "### ⚙️ 全局配置",
         "templates_title": "### 📚 经典模板库",
         "custom": "自定义输入...",
@@ -101,12 +100,12 @@ translations = {
 3. **🛠️ 具体怎么用**:
    - **如果你用网页版 ChatGPT / Kimi / Claude**: 点开 `核心提示词 (system_prompt)`，把里面的所有文字复制下来，粘贴到你的 AI 对话框里（或者粘贴到 ChatGPT 的“自定义指令” / Claude 的“Project 设定”里）。
    - **如果你懂一点点代码**: 电脑里装好 Python，直接运行 `starter_openai.py`，你就能在黑框框里拥有一个专属小助手。
-   - **如果你是用 Cursor / Windsurf 编程**: 把 `AGENTS.md` 文件丢进你的项目根目录里，AI 编程工具会自动读取并遵守这个“监工”的规矩！
+   - **AI 编程工具**：审核后将 `AGENTS.md` 放进项目根目录。提示词不是权限门禁。
 """
     },
     "繁體中文": {
         "title": "Codex 零代碼賦能框架 ⚡",
-        "subtitle": "只要會說白話文，30秒幫你捏出一個專屬 AI 助手。防翻車規則、測試邊界、傻瓜式啟動代碼一次性全打包！",
+        "subtitle": "用自然語言設計、測試和匯出可審核的智能體工程包。",
         "config": "### ⚙️ 全局配置",
         "templates_title": "### 📚 經典模板庫",
         "custom": "自定義輸入...",
@@ -136,12 +135,12 @@ translations = {
 3. **🛠️ 具體怎麼用**:
    - **如果你用網頁版 ChatGPT / Claude**: 點開 `核心提示詞`，把裡面的所有文字複製下來，粘貼到你的 AI 對話框裡（或者粘貼到 ChatGPT 的“自定義指令”裡）。
    - **如果你懂一點代碼**: 電腦裡裝好 Python，直接運行 `starter_openai.py`，你就能在終端擁有一個專屬小助手。
-   - **如果你是用 Cursor / Windsurf 寫代碼**: 把 `AGENTS.md` 文件丟進你的專案根目錄裡，AI 會自動讀取並遵守這個規矩！
+   - **AI 編程工具**：審核後將 `AGENTS.md` 放入專案根目錄。提示詞不是權限門禁。
 """
     },
     "日本語": {
         "title": "Codex ゼロコード・エンパワー ⚡",
-        "subtitle": "日常語でアイデアを伝えるだけ。30秒であなた専用のAIエージェントを構築し、フェイルセーフ規則から起動コードまで一式パッケージ化！",
+        "subtitle": "自然言語でエージェントを設計・検証し、パッケージ化します。",
         "config": "### ⚙️ 設定",
         "templates_title": "### 📚 テンプレートギャラリー",
         "custom": "カスタム入力...",
@@ -171,7 +170,7 @@ translations = {
 3. **🛠️ 活用方法**:
    - **ChatGPT等を使う場合**: `プロンプト` の内容をコピーして、ChatGPTのカスタム指示に貼り付けます。
    - **Pythonを実行する場合**: ローカルで `starter_openai.py` を実行するとチャットボットが起動します。
-   - **Cursor等のAI IDEを使う場合**: `AGENTS.md` をプロジェクトのルートに配置すると、AIがルールを読み取ります。
+   - **AI IDE**: `AGENTS.md` を確認してからプロジェクトに配置してください。指示は権限制御ではありません。
 """
     }
 }
@@ -195,27 +194,29 @@ if "prev_template" not in st.session_state:
 
 # Sidebar
 with st.sidebar:
-    st.image("https://upload.wikimedia.org/wikipedia/commons/4/4d/OpenAI_Logo.svg", width=150)
-
+    st.title("Codex Empower Zero v3.0")
+    st.caption("Independent community project; not affiliated with OpenAI.")
     # Language Selector
     lang = st.selectbox("🌐 Language / 语言 / 言語", ["English", "简体中文", "繁體中文", "日本語"])
     t = translations[lang]
 
     st.markdown(t["config"])
+    st.caption("Use your own authorized API key. Prefer local use; do not enter sensitive data on untrusted hosted copies.")
     api_key = st.text_input("API Key", type="password", placeholder="sk-...")
-    base_url = st.text_input("Base URL (Optional)", placeholder="e.g., https://api.deepseek.com/v1")
-
+    local_custom = os.environ.get("CODEX_EMPOWER_ALLOW_CUSTOM_ENDPOINT") == "1"
+    base_url = st.text_input("Base URL (trusted local use only)",
+                             placeholder="https://api.openai.com/v1", disabled=not local_custom).strip() if local_custom else ""
+    if not local_custom:
+        st.caption("Hosted-safe default: official API only. Use a local launcher for compatible endpoints.")
+    else:
+        st.warning("Only use a trusted endpoint: it receives your API key and inputs.")
     if st.button(t["btn_fetch"], use_container_width=True):
         if not api_key:
             st.error(t["err_key"])
         else:
             with st.spinner("Fetching..."):
                 try:
-                    from openai import OpenAI
-                    if base_url:
-                        client = OpenAI(api_key=api_key, base_url=base_url)
-                    else:
-                        client = OpenAI(api_key=api_key)
+                    client = create_client(api_key, base_url)
                     models_response = client.models.list(timeout=10.0)
                     fetched_models = sorted([m.id for m in models_response.data])
                     if fetched_models:
@@ -226,8 +227,7 @@ with st.sidebar:
                     else:
                         st.warning("Connected, but returned 0 models.")
                 except Exception as e:
-                    st.error(t["err_fetch"].format(error=str(e)))
-
+                    st.error(t["err_fetch"].format(error=type(e).__name__))
     # Let user select from fetched models
     model_choice = st.selectbox("Select Model", st.session_state.available_models)
 
@@ -261,7 +261,7 @@ with st.sidebar:
             "Bug Reproducer": "An agent that takes a vague bug report and generates precise steps to reproduce it along with a minimal test case."
         }
 
-    selected_template = st.selectbox("", list(templates.keys()), label_visibility="collapsed")
+    selected_template = st.selectbox("Agent template", list(templates.keys()), label_visibility="collapsed")
     if selected_template != t["custom"] and selected_template != st.session_state.prev_template:
         st.session_state.idea_input = templates[selected_template]
         st.session_state.prev_template = selected_template
@@ -276,6 +276,12 @@ with st.sidebar:
 
 st.markdown(f'<p class="main-header">{t["title"]}</p>', unsafe_allow_html=True)
 st.markdown(f'<p class="sub-header">{t["subtitle"]}</p>', unsafe_allow_html=True)
+
+if st.button("Load synthetic demo / 加载示例 / サンプル", key="load_demo"):
+    st.session_state.current_pkg = demo_package(model_choice, base_url)
+    st.session_state.current_eval = {"status": "unavailable"}
+    st.session_state.pop("gate_state", None)
+    st.info("Synthetic draft loaded; no model requests, tests or approvals have run.")
 
 # Main Input Area
 # To bypass the "cannot be modified after instantiated" error cleanly in Streamlit,
@@ -309,7 +315,7 @@ if enhance_btn:
         stream_placeholder = st.empty()
         full_text = ""
         try:
-            from core.generator import enhance_idea_stream
+            # Stream using the selected provider.
             for chunk in enhance_idea_stream(api_key, model_choice, st.session_state.idea_input, lang, base_url):
                 full_text += chunk
                 stream_placeholder.info(full_text + "▌")
@@ -318,8 +324,7 @@ if enhance_btn:
             stream_placeholder.info(full_text)
             st.session_state.enhanced_idea = full_text
         except Exception as e:
-            st.error(f"Error: {str(e)}")
-
+            st.error(f"Request failed: {type(e).__name__}")
 # Display the Enhanced Idea block below the buttons if it exists and wasn't just streamed
 elif st.session_state.enhanced_idea:
     st.markdown(f"### {t['enh_title']}")
@@ -361,88 +366,65 @@ if generate_btn:
             st.session_state.current_eval = eval_data
 
             st.session_state.history.append({"blueprint": pkg['blueprint'], "pkg": pkg, "eval": eval_data})
-            st.success(t["succ_gen"])
+            st.success("Draft package generated / 草稿工程包已生成")
+            if eval_data.get("status") != "advisory":
+                st.warning("Advisory review unavailable / AI 自评不可用")
         except Exception as e:
             status_text.empty()
             progress_bar.empty()
-            st.error(f"❌ Error: {str(e)}")
-
+            st.error(f"Generation failed: {type(e).__name__}")
 # Display Results
 if st.session_state.current_pkg:
     pkg = st.session_state.current_pkg
-    eval_data = st.session_state.current_eval
-    bp = pkg['blueprint']
+    eval_data = st.session_state.current_eval or {}
+    bp = pkg["blueprint"]
+    advisory = eval_data.get("status") == "advisory"
 
     st.markdown("---")
-
     c_blue, c_score = st.columns([2, 1])
     with c_blue:
         render_blueprint_card(bp, lang)
-
     with c_score:
-        if eval_data:
-            st.markdown(t["score_title"])
-            score = eval_data['total_score']
-            color = "green" if score >= 85 else "orange" if score >= 70 else "red"
-            st.markdown(f"<h1 style='text-align: center; color: {color}; font-size: 4rem; margin: 0;'>{score}/100</h1>", unsafe_allow_html=True)
-
-            # Simple UI for scores
-            st.markdown("<div class='score-card'>", unsafe_allow_html=True)
-            st.markdown(f"🎯 Role Clarity: **{eval_data['role_clarity_score']}**")
-            st.markdown(f"🛡️ Safety: **{eval_data['safety_score']}**")
-            st.markdown(f"🧪 Testability: **{eval_data['testability_score']}**")
-            st.markdown("</div>", unsafe_allow_html=True)
-
-    st.markdown("---")
+        st.caption("Model advisory only / AI 自评（非验收结论）")
+        if advisory:
+            st.metric("Advisory score", eval_data["total_score"])
+            st.write("Role clarity:", eval_data["role_clarity_score"])
+            st.write("Prompt safety review:", eval_data["safety_score"])
+            st.write("Testability:", eval_data["testability_score"])
+        else:
+            st.warning("Review unavailable / 自评不可用：no score")
 
     tab_sand, tab_arena, tab_prompt, tab_risks, tab_tests, tab_agents, tab_code, tab_docs = st.tabs([
-        t["tab_sand"], t["tab_arena"], t["tab_prompt"], t["tab_risk"], t["tab_test"], "📄 AGENTS.md", t["tab_code"], t["tab_docs"]
+        t["tab_sand"], t["tab_arena"], t["tab_prompt"], t["tab_risk"], t["tab_test"] + " / Gate",
+        "AGENTS.md", t["tab_code"], t["tab_docs"]
     ])
-
     with tab_sand:
-        render_sandbox(api_key, model_choice, pkg['system_prompt'], bp['agent_name'], lang, base_url)
-
+        st.caption("Text-only preview, not an approval gate.")
+        render_sandbox(api_key, model_choice, pkg["system_prompt"], bp["agent_name"], lang, base_url)
     with tab_arena:
-        render_arena(api_key, pkg['system_prompt'], bp['agent_name'], lang, base_url, st.session_state.available_models)
-
+        st.caption("Text-only comparison; requests run sequentially.")
+        render_arena(api_key, pkg["system_prompt"], bp["agent_name"], lang, base_url, st.session_state.available_models)
     with tab_prompt:
-        st.code(pkg['system_prompt'], language="markdown")
-
+        st.code(pkg["system_prompt"], language="markdown")
     with tab_risks:
-        for f in bp['failure_modes']:
-            st.markdown(f"- ⚠️ {f}")
-        if eval_data:
-            st.markdown("---")
-            st.success("✅\n" + "\n".join([f"- {c}" for c in eval_data['risk_scan']['passed_checks']]))
-            if eval_data['risk_scan']['warnings']:
-                st.warning("⚠️\n" + "\n".join([f"- {w}" for w in eval_data['risk_scan']['warnings']]))
-
+        for failure in bp["failure_modes"]:
+            st.write(f"- {failure}")
+        if advisory:
+            st.caption("Model suggestions, not independently verified.")
+            st.write("Suggested passed checks", eval_data["risk_scan"]["passed_checks"])
+            st.write("Warnings", eval_data["risk_scan"]["warnings"])
     with tab_tests:
-        st.code(pkg['test_cases'], language="markdown")
-
+        zip_data = render_governance(pkg, api_key, base_url, lang)
     with tab_agents:
-        st.code(pkg['agents_md'], language="markdown")
-
+        st.code(pkg["agents_md"], language="markdown")
     with tab_code:
-        st.code(pkg['starter_code'], language="python")
-
+        st.code(pkg["starter_code"], language="python")
     with tab_docs:
         st.markdown(t["docs_content"])
+        st.code("python governance.py verify .\npython starter_openai.py", language="bash")
+        st.caption("Use OPENAI_API_KEY and, if necessary, OPENAI_BASE_URL. "
+                   "Verify the package first. Prompt rules are not enforced sandbox permissions.")
 
     st.markdown("---")
-    zip_buffer = io.BytesIO()
-    with zipfile.ZipFile(zip_buffer, "a", zipfile.ZIP_DEFLATED, False) as zip_file:
-        zip_file.writestr("system_prompt.md", pkg['system_prompt'])
-        zip_file.writestr("test_cases.md", pkg['test_cases'])
-        zip_file.writestr("AGENTS.md", pkg['agents_md'])
-        zip_file.writestr("starter_openai.py", pkg['starter_code'])
-        zip_file.writestr("agent_config.json", json.dumps(bp, indent=4, ensure_ascii=False))
-
-    st.download_button(
-        label=t["dl_btn"],
-        data=zip_buffer.getvalue(),
-        file_name=f"{bp['agent_name'].replace(' ', '_').lower()}_package.zip",
-        mime="application/zip",
-        use_container_width=True,
-        type="primary"
-    )
+    st.download_button(label=t["dl_btn"], data=zip_data, file_name="agent-v3-package.zip",
+                       mime="application/zip", use_container_width=True, type="primary")

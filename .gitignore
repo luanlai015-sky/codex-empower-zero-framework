@@ -10,3 +10,7 @@ env.bak/
 venv.bak/
 .DS_Store
 *.zip
+.pytest_cache/
+.coverage
+.streamlit/secrets.toml
+.env.*

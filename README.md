@@ -1,136 +1,112 @@
-# Codex Empower Zero Framework ⚡
+# Codex Empower Zero Framework · V3.0
 
-[**English**](#english) | [**简体中文**](#简体中文) | [**日本語**](#日本語)
+[English](#english) · [简体中文](#简体中文) · [日本語](#日本語)
 
----
+An independent, MIT-licensed community project for building and reviewing portable, text-only AI agent packages. Not affiliated with or endorsed by OpenAI.
 
-<p align="center">
-  <img src="assets/banner.png" alt="Codex Empower Zero Framework Banner" width="800">
-</p>
+## English
 
-<p align="center">
-  <a href="https://codex-empower-zero-framework.streamlit.app/" target="_blank">
-    <img src="https://img.shields.io/badge/Live_Demo-Try_it_Now_for_Free!-success?style=for-the-badge&logo=streamlit" alt="Live Demo">
-  </a>
-</p>
-<p align="center">
-  <b>🇬🇧 Click the badge above to try the live demo for free! No deployment required.</b><br>
-  <b>🇨🇳 点击上方徽章即可免费体验在线试玩版！无需任何本地部署。</b><br>
-  <b>🇯🇵 上のバッジをクリックして、無料でオンラインデモを体験してください！環境構築は不要です。</b>
-</p>
+**From an idea to a reviewable agent package, not just a prompt.**
 
-<a name="english"></a>
-## 🇬🇧 English
+V3.0 retains the original agent blueprint, idea expansion, prompt generation, multilingual interface, interactive preview, A/B model comparison and ZIP export. It adds executable text assertions, an offline integrity verifier and explicit human review/approval records.
 
-> **Just describe your idea in plain English. We'll build your custom AI agent in 30 seconds, complete with anti-fail guardrails and copy-paste code!**
+- **Design:** generate a validated blueprint, system prompt, AGENTS.md and editable JSON test contract with a compatible model.
+- **Test:** run the contract against the requested model and endpoint. Exact/contains/not-contains assertions are computed in Python. Failed or missing responses produce HOLD, not a guessed score.
+- **Review and approve:** a reviewer examines the actual prompt, tests and outputs; a separate owner label records approval for the exact package and report.
+- **Export:** download a draft or a locally approved ZIP, with a SHA-256 manifest and portable verifier. Drafts are useful for inspection but the bundled text runner refuses to start until the gate passes.
 
-Build Codex-ready AI agents from plain English — no coding required.
+### Quickstart (Python 3.10+)
 
-Codex Empower Zero Framework is a zero-code agent builder that transforms a simple idea into a complete, exportable agent package, including system prompts, guardrails, test cases, OpenAI-compatible JSON, `AGENTS.md`, and starter Python code.
+Download the source from [Releases](https://github.com/luanlai015-sky/codex-empower-zero-framework/releases), extract it, and open a terminal in the project directory.
 
-### ✨ Features (See it in action)
+```bash
+python -m venv .venv
+# Windows: .venv\Scripts\activate
+# macOS/Linux: source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m streamlit run app.py --server.address 127.0.0.1
+```
 
-#### 1. 🎫 One-Line Agent Blueprint
-Type your idea, and the framework automatically architects the agent.
-<p align="center"><img src="assets/blueprint.png" alt="Agent Blueprint" width="600"></p>
+Windows users may double-click `一键启动_Windows.bat`. On macOS/Linux run `bash Start_Mac_Linux.command`. These local launchers also enable optional compatible API endpoints.
 
-#### 2. ⚖️ A/B Model Arena & Sandbox
-Test how different models interpret your System Prompt simultaneously.
-<p align="center"><img src="assets/arena.png" alt="A/B Arena" width="600"></p>
+1. Click **Load synthetic demo** to inspect a sample without an API key or model calls. No tests or approvals are fabricated.
+2. For a new package, enter your own authorized API key and select/import a supported model. Generate an agent or use the sample.
+3. In **Tests / Gate**, inspect and optionally edit the JSON contract; apply changes and run the tests. Model requests may incur charges.
+4. Have a real reviewer examine the results, then record review and owner approval. HOLD remains HOLD until all required checks pass.
+5. Export the ZIP. Unzip your own reviewed package into a clean directory.
 
-#### 3. 📦 Engineering-Grade Output
-Generates `system_prompt.md`, `test_cases.md`, `AGENTS.md` and more, ready for download in a single ZIP.
+### Run your approved package
 
-### 🚀 How to Deploy / Quickstart
+The package is portable. Install its included requirements, set `OPENAI_API_KEY` in your environment, and, if the package was tested against a compatible endpoint, set the same `OPENAI_BASE_URL`.
 
-#### Method 1: Absolute Beginner (Double-Click to Run)
-1. Go to the [Releases](https://github.com/luanlai015-sky/codex-empower-zero-framework/releases) page on GitHub.
-2. Download the `Codex-Empower-Zero-Framework-V2.0.zip` file and extract it to your computer.
-3. If you are on **Windows**: Double-click `一键启动_Windows.bat`.
-4. If you are on **Mac/Linux**: Double-click `Start_Mac_Linux.command`.
-5. It will automatically install dependencies and open the app in your browser!
+```bash
+python -m pip install -r requirements.txt
+python governance.py verify .
+python starter_openai.py
+```
 
-#### Method 2: One-Click Cloud Deployment (Streamlit Community Cloud)
-1. Push this repository to your own GitHub account.
-2. Go to [share.streamlit.io](https://share.streamlit.io/) and log in with your GitHub account.
-3. Click **New app**, select your repository, set the branch to `main`, and the Main file path to `app.py`.
-4. Click **Deploy**. Your app will be live and accessible via a public URL!
+Use the trusted verifier from this repository when checking untrusted packages; do not execute code from unknown ZIPs. The bundled runner is a text-only API client, not an autonomous tool executor.
 
----
+### Package contents
 
-<a name="简体中文"></a>
-## 🇨🇳 简体中文
+| File | Purpose |
+| --- | --- |
+| system_prompt.md, AGENTS.md | Model instructions (not permission enforcement) |
+| agent_config.json | Agent blueprint |
+| contract.json, test_cases.md | Executable text assertions and human-readable view |
+| runtime_config.json | Requested model and endpoint digest |
+| starter_openai.py, governance.py, requirements.txt | Text runner and offline verifier |
+| manifest.json | SHA-256 and byte length for each payload file |
+| test_report.json | Test outputs, deterministic results and verdict, when run |
+| review.json, approval.json | Human attestations, when recorded |
 
-> **只要会说大白话，30秒帮你捏出一个专属 AI 助手。防翻车规则、测试边界、傻瓜式启动代码一次性全打包！**
+### Safety and hosting
 
-无需任何代码基础，用大白话构建符合 Codex 和大模型规范的 AI 智能体。
+The default application only sends requests to the official OpenAI API endpoint. Other compatible endpoints require explicit local opt-in (`CODEX_EMPOWER_ALLOW_CUSTOM_ENDPOINT=1`); never enable that option on an untrusted public/shared host. Use HTTPS except for trusted local loopback HTTP. The host and provider receive your API key and inputs. Use local execution for sensitive work, and never include secrets in prompts, test cases or review notes. Test outputs are included in exported evidence.
 
-Codex 零代码赋能框架（Codex Empower Zero Framework）是一个零代码智能体构建器。它能将你的简单想法转化为完整的、可导出的智能体工程包，包含：系统提示词、安全护栏、测试用例、配置文件、`AGENTS.md` 以及可直接运行的 Python 启动代码。
+Local SHA-256 checks detect accidental changes and stale approvals; they are **not signatures or authenticated provenance**. Reviewer and owner labels are self-declared, not proof of independent identities. Text assertions are limited behavior checks, not safety certification, authorization for external actions, or proof of correct model identity. An approved package applies to selected tests and the requested runtime only. A model can still behave differently on future inputs. The interactive preview and A/B comparison are for evaluation only.
 
-### ✨ 核心功能与演示
+### Development
 
-#### 1. 🎫 一句话生成智能体名片
-输入你的需求，框架自动为你完成严谨的智能体架构设计。
-<p align="center"><img src="assets/blueprint.png" alt="Agent Blueprint" width="600"></p>
+```bash
+python -m pip install -r requirements-dev.txt
+python -m pytest -q
+```
 
-#### 2. ⚖️ 左右互搏的 A/B 竞技场
-同一套提示词发送给不同的大模型，直观比较谁更聪明！
-<p align="center"><img src="assets/arena.png" alt="A/B Arena" width="600"></p>
-
-#### 3. 📦 工业级全量导出
-一键将 `system_prompt.md`、`test_cases.md`、`AGENTS.md` 甚至自带的 Python 运行代码打包带走。
-
-### 🚀 小白部署与启动教程
-
-#### 方法 1：傻瓜式一键双击运行（极致小白专属）
-1. 前往 GitHub 的 [Releases 发布页](https://github.com/luanlai015-sky/codex-empower-zero-framework/releases)。
-2. 下载 `Codex-Empower-Zero-Framework-V2.0.zip` 压缩包并解压到你的电脑里。
-3. **Windows 用户**：直接双击文件夹里的 `一键启动_Windows.bat`。
-4. **Mac 用户**：直接双击文件夹里的 `Start_Mac_Linux.command`。
-5. 等待几秒钟自动安装完毕，它会自动在浏览器里弹出页面，直接填你的 API Key 开始用！
-
-#### 方法 2：云端免费部署 (打造你的公网产品)
-1. 将这个项目 Fork 到你自己的 GitHub 仓库。
-2. 访问 [share.streamlit.io](https://share.streamlit.io/) 并使用 GitHub 账号登录。
-3. 点击 **New app**，选择你刚刚 Fork 的仓库，主文件填写 `app.py`。
-4. 点击 **Deploy（部署）**。无需掏一分钱，你就可以得到一个公开网址，发给朋友们直接用了！
+The suite uses synthetic data, a loopback HTTP fixture and Streamlit AppTest; it does not require a real API key or paid requests. CI runs the tests on Python 3.10 and 3.12. See [CHANGELOG.md](CHANGELOG.md), [governance design](docs/governance.md), [SECURITY.md](SECURITY.md) and [LICENSE](LICENSE).
 
 ---
 
-<a name="日本語"></a>
-## 🇯🇵 日本語
+## 简体中文
 
-> **日常語でアイデアを伝えるだけ。30秒であなた専用のAIエージェントを構築し、フェイルセーフ規則から起動コードまで一式パッケージ化！**
+**从自然语言需求，生成能够测试、审核和导出的智能体工程包。**
 
-コーディング不要。Codex Empower Zero Framework は、シンプルなアイデアを、システムプロンプト、ガードレール、テストケース、`AGENTS.md`、および Python のスターターコードを含む完全なエージェントパッケージに変換します。
+V3.0 在旧版的蓝图生成、需求扩写、提示词、在线试聊、双模型对比、多语言及 ZIP 导出基础上，新增真实执行的文本断言、SHA256 完整性校验、人工审核和明确授权。模型自评仅供参考；自评失败时不再给出虚假分数。
 
-### ✨ 主な機能
+### 本地启动
 
-#### 1. 🎫 ワンライン・ビルダー
-アイデアを入力するだけで、エージェントのアーキテクチャ（設計図）を自動構築します。
-<p align="center"><img src="assets/blueprint.png" alt="Agent Blueprint" width="600"></p>
+安装 Python 3.10 或更新版本，从 Releases 下载源码并解压。Windows 可双击 `一键启动_Windows.bat`；macOS/Linux 可运行 `bash Start_Mac_Linux.command`。也可按照英文 Quickstart 手动创建虚拟环境。
 
-#### 2. ⚖️ A/B モデル アリーナ
-同じプロンプトを異なるモデルに送信し、結果を同時に比較・検証できます。
-<p align="center"><img src="assets/arena.png" alt="A/B Arena" width="600"></p>
+- 点击「加载示例」可不使用 API Key 体验草稿工程包；不会生成虚假的测试通过记录。
+- 输入自己的合法 API Key，生成或选择示例，审查并应用测试合同。
+- 在「测试 / Gate」执行实际模型测试；不满足断言、报错或证据不完整时保持 HOLD。
+- 由真实审核人员查看提示词、用例和输出，记录审核。再由 Owner 明确授权当前固定包。
+- 导出 ZIP，解压后执行 `python governance.py verify .`；通过后，配置环境变量 `OPENAI_API_KEY`，运行 `python starter_openai.py`。第三方 API 还需要与测试时一致的 `OPENAI_BASE_URL`。
 
-#### 3. 📦 プロフェッショナルな出力
-`system_prompt.md` や `test_cases.md` などの開発資産をワンクリックでZIP保存。
+默认仅使用官方 API 地址。第三方地址仅在可信本地环境显式开启；不要在不可信托管站点输入密钥、机密需求或真实业务数据。导出包包含测试输入和输出，分享前请检查。
 
-### 🚀 デプロイと起動方法
+本项目不提供权限隔离、安全认证、密码学签名或身份认证。人工身份是声明记录，提示词不等于强制权限门禁，有限文本测试也不保证模型安全或未来输出。工程包仅供经过审查的文本对话使用。
 
-#### 方法 1: ダブルクリックで簡単起動（初心者向け）
-1. GitHubの [Releases](https://github.com/luanlai015-sky/codex-empower-zero-framework/releases) ページにアクセスします。
-2. `Codex-Empower-Zero-Framework-V2.0.zip` をダウンロードし、展開します。
-3. **Windowsの場合**: `一键启动_Windows.bat` をダブルクリックします。
-4. **Mac/Linuxの場合**: `Start_Mac_Linux.command` をダブルクリックします。
-5. 自動的に準備が完了し、ブラウザでアプリが開きます！
-
-#### 方法 2: クラウド無料デプロイ
-1. このリポジトリを自身の GitHub アカウントに Push します。
-2. [share.streamlit.io](https://share.streamlit.io/) にアクセスし、GitHub でログインします。
-3. **New app** をクリックし、リポジトリを選択、Main file path に `app.py` を指定します。
-4. **Deploy** をクリックすると、全世界からアクセス可能な URL が発行されます！
+测试和架构细节见 [开发说明](docs/governance.md)。旧版截图保留于 assets 目录，当前 V3.0 行为以实际程序为准。
 
 ---
-*License: MIT. Built to democratize the AI Agent era for zero-code builders.*
+
+## 日本語
+
+自然言語から、テスト・レビュー・エクスポート可能なテキスト専用 AI エージェントパッケージを生成します。V3.0 は既存の設計図、プロンプト、対話プレビュー、A/B 比較、多言語機能を維持し、実行可能なテキスト検査、SHA-256 マニフェスト、明示的な人間のレビューと承認を追加しました。
+
+Python 3.10 以降を用意し、Windows では `一键启动_Windows.bat`、macOS/Linux では `bash Start_Mac_Linux.command` を実行します。サンプルは API キーなしで確認できます。テストを実行する際は自身の正規 API キーを使用してください。レビュー・承認後、ZIP 内の `governance.py verify .` で検証してからテキストランナーを起動できます。
+
+ハッシュは署名ではなく、レビュー担当者の名前は本人確認ではありません。テキスト検査は安全認証ではありません。信頼できない公開サービスには秘密情報を入力しないでください。詳細は英語の説明と [SECURITY.md](SECURITY.md) をご覧ください。
+
+MIT License · Copyright (c) 2026 Codex Empower Zero Framework contributors

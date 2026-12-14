@@ -1,10 +1,9 @@
 import streamlit as st
-from openai import OpenAI
-import re
-
+from core.generator import create_client
+from core.governance import slots as prompt_slots
 def render_arena(api_key: str, system_prompt: str, agent_name: str, lang: str, base_url: str, available_models: list):
     t = {
-        "English": {"title": "A/B Model Arena", "info": "Test how different models interpret your System Prompt simultaneously.", "msg": "Send a message to both models:", "btn": "Fight! 🥊", "err": "Please set your API Key.", "fill": "💡 Fill template variables first:"},
+        "English": {"title": "A/B Model Arena", "info": "Test how different models interpret your System Prompt with sequential requests.", "msg": "Send a message to both models:", "btn": "Fight! 🥊", "err": "Please set your API Key.", "fill": "💡 Fill template variables first:"},
         "简体中文": {"title": "大模型 A/B 竞技场", "info": "同一套提示词，分别发送给两个不同的模型，看看谁更聪明！", "msg": "给两个模型发送相同的指令：", "btn": "开始对决 🥊", "err": "请先配置 API Key。", "fill": "💡 请先填写动态插槽："},
         "繁體中文": {"title": "大模型 A/B 競技場", "info": "同一套提示詞，分別發送給兩個不同的模型，看看誰更聰明！", "msg": "給兩個模型發送相同的指令：", "btn": "開始對決 🥊", "err": "請先配置 API Key。", "fill": "💡 請先填寫動態插槽："},
         "日本語": {"title": "A/B アリーナ", "info": "同じプロンプトを異なるモデルに送信し、結果を比較します。", "msg": "両方のモデルにメッセージを送信：", "btn": "対決 🥊", "err": "API Keyを設定してください。", "fill": "💡 変数を入力してください："}
@@ -14,7 +13,7 @@ def render_arena(api_key: str, system_prompt: str, agent_name: str, lang: str, b
     st.info(t['info'])
 
     # Handle variables for Arena too
-    slots = list(set(re.findall(r'\{\{(.*?)\}\}', system_prompt)))
+    slots = prompt_slots(system_prompt)
     filled_prompt = system_prompt
 
     if slots:
@@ -48,35 +47,28 @@ def render_arena(api_key: str, system_prompt: str, agent_name: str, lang: str, b
         if not user_msg.strip():
             return
 
-        if base_url:
-            client = OpenAI(api_key=api_key, base_url=base_url)
-        else:
-            client = OpenAI(api_key=api_key)
-
+        client = create_client(api_key, base_url)
         c1, c2 = st.columns(2)
 
         with c1:
-            st.markdown(f"<div style='text-align: center; color: #EF4444; font-weight: bold;'>🔴 {model_a}</div>", unsafe_allow_html=True)
+            st.subheader(model_a)
             with st.spinner("Generating..."):
                 try:
                     res_a = client.chat.completions.create(
                         model=model_a,
-                        messages=[{"role": "system", "content": filled_prompt}, {"role": "user", "content": user_msg}],
-                        temperature=0.7
+                        messages=[{"role": "system", "content": filled_prompt}, {"role": "user", "content": user_msg}]
                     )
                     st.success(res_a.choices[0].message.content)
                 except Exception as e:
-                    st.error(f"Error: {e}")
-
+                    st.error(f"Request failed: {type(e).__name__}")
         with c2:
-            st.markdown(f"<div style='text-align: center; color: #3B82F6; font-weight: bold;'>🔵 {model_b}</div>", unsafe_allow_html=True)
+            st.subheader(model_b)
             with st.spinner("Generating..."):
                 try:
                     res_b = client.chat.completions.create(
                         model=model_b,
-                        messages=[{"role": "system", "content": filled_prompt}, {"role": "user", "content": user_msg}],
-                        temperature=0.7
+                        messages=[{"role": "system", "content": filled_prompt}, {"role": "user", "content": user_msg}]
                     )
                     st.info(res_b.choices[0].message.content)
                 except Exception as e:
-                    st.error(f"Error: {e}")
+                    st.error(f"Request failed: {type(e).__name__}")

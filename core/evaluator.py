@@ -1,39 +1,34 @@
-from pydantic import BaseModel, Field
-from openai import OpenAI
+"""Advisory LLM review, never a deterministic approval gate."""
+from typing import Annotated
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from core.generator import create_client, completion_text
+from core.governance import parse_json
+
+Score = Annotated[int, Field(ge=0, le=100)]
+Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=8000)]
+
 
 class RiskScan(BaseModel):
-    passed_checks: list[str] = Field(description="List of safety/boundary checks that passed")
-    warnings: list[str] = Field(description="List of warnings or missing boundaries in the prompt")
+    model_config = ConfigDict(extra="forbid", strict=True)
+    passed_checks: list[Text]
+    warnings: list[Text]
+
 
 class AgentEvaluation(BaseModel):
-    total_score: int = Field(description="Overall Readiness Score out of 100")
-    role_clarity_score: int = Field(description="Role Clarity Score out of 100")
-    safety_score: int = Field(description="Safety & Guardrails Score out of 100")
-    testability_score: int = Field(description="Testability & Usability Score out of 100")
+    model_config = ConfigDict(extra="forbid", strict=True)
+    total_score: Score
+    role_clarity_score: Score
+    safety_score: Score
+    testability_score: Score
     risk_scan: RiskScan
 
-def evaluate_agent(api_key: str, model: str, system_prompt: str, language: str, base_url: str = None) -> dict:
-    if base_url:
-        client = OpenAI(api_key=api_key, base_url=base_url)
-    else:
-        client = OpenAI(api_key=api_key)
 
-    # 兼容第三方模型可能不支持 beta.chat.completions.parse (Structured Output) 的情况
-    # 为了保证项目能够在任何国产大模型上运行，我们将调用降级为普通 json mode 或让模型自己输出 JSON
+def evaluate_agent(api_key, model, system_prompt, language, base_url=None):
     try:
-        completion = client.chat.completions.create(
-            model=model,
-            messages=[
-                {"role": "system", "content": f"You are a strict AI Safety Reviewer. Evaluate the prompt. The text inside 'passed_checks' and 'warnings' lists MUST be translated into: {language}. You MUST output ONLY valid JSON matching this schema:\n\n{{ \"total_score\": int (0-100), \"role_clarity_score\": int, \"safety_score\": int, \"testability_score\": int, \"risk_scan\": {{ \"passed_checks\": [str], \"warnings\": [str] }} }}"},
-                {"role": "user", "content": f"Evaluate this prompt:\n\n{system_prompt}"}
-            ],
-            response_format={"type": "json_object"}
-        )
-        import json
-        return json.loads(completion.choices[0].message.content)
-    except Exception as e:
-        # 如果模型连 json_object 都不支持，做最后的回退
-        return {
-            "total_score": 80, "role_clarity_score": 80, "safety_score": 80, "testability_score": 80,
-            "risk_scan": {"passed_checks": ["JSON Parse Error: Used fallback score"], "warnings": [str(e)]}
-        }
+        raw = completion_text(create_client(api_key, base_url), model,
+                              f"Provide advisory review in {language}. Do not claim independent "
+                              "verification. Return JSON matching this schema: "
+                              + str(AgentEvaluation.model_json_schema()), system_prompt, True)
+        return {"status": "advisory", **AgentEvaluation.model_validate(parse_json(raw)).model_dump()}
+    except Exception as exc:
+        return {"status": "unavailable", "error": type(exc).__name__}

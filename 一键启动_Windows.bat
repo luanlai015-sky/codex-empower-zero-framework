@@ -1,16 +1,15 @@
 @echo off
 chcp 65001 >nul
-echo ===================================================
-echo   Codex Empower Zero Framework - 启动引导
-echo ===================================================
-echo 正在检查并自动安装依赖库 (可能会花费几十秒)...
-pip install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple
-
-echo.
-echo 依赖安装完成，正在为您在浏览器中打开应用...
-echo (请勿关闭此黑色终端窗口)
-echo.
-
-streamlit run app.py
-
+cd /d "%~dp0"
+python -m venv .venv
+if errorlevel 1 goto failed
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+if errorlevel 1 goto failed
+set CODEX_EMPOWER_ALLOW_CUSTOM_ENDPOINT=1
+.venv\Scripts\python.exe -m streamlit run app.py --server.address 127.0.0.1
+if errorlevel 1 goto failed
+exit /b 0
+:failed
+echo Startup failed. Install Python 3.10+ and check the output.
 pause
+exit /b 1

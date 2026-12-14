@@ -1,7 +1,6 @@
 import streamlit as st
-from openai import OpenAI
-import re
-
+from core.generator import create_client
+from core.governance import slots as prompt_slots, digest, endpoint_digest
 def render_sandbox(api_key: str, model: str, system_prompt: str, agent_name: str, lang: str, base_url: str):
     t = {
         "English": {"title": "Live Sandbox", "info": "Test your agent directly here! If it misbehaves, you'll know you need to tweak the prompt.", "vars": "💡 Dynamic Variables Detected:", "chat": "Chat with your agent...", "err": "Please set your API Key in the sidebar."},
@@ -14,8 +13,7 @@ def render_sandbox(api_key: str, model: str, system_prompt: str, agent_name: str
     st.info(t['info'])
 
     # Dynamic Variables parser (e.g. {{Topic}}, {{Product Name}})
-    slots = list(set(re.findall(r'\{\{(.*?)\}\}', system_prompt)))
-
+    slots = prompt_slots(system_prompt)
     filled_prompt = system_prompt
     if slots:
         st.markdown(f"**{t['vars']}**")
@@ -33,11 +31,10 @@ def render_sandbox(api_key: str, model: str, system_prompt: str, agent_name: str
                 # If empty, just put a generic placeholder so it doesn't break
                 filled_prompt = filled_prompt.replace(f"{{{{{slot}}}}}", f"[{slot}]")
 
-    # Reset chat history if agent changes
-    if "sandbox_messages" not in st.session_state or st.session_state.get('sandbox_agent') != agent_name:
+    identity = (digest(filled_prompt.encode("utf-8")), model, endpoint_digest(base_url))
+    if "sandbox_messages" not in st.session_state or st.session_state.get("sandbox_agent") != identity:
         st.session_state.sandbox_messages = []
-        st.session_state.sandbox_agent = agent_name
-
+        st.session_state.sandbox_agent = identity
     for msg in st.session_state.sandbox_messages:
         with st.chat_message(msg["role"]):
             st.markdown(msg["content"])
@@ -53,18 +50,14 @@ def render_sandbox(api_key: str, model: str, system_prompt: str, agent_name: str
 
         with st.chat_message("assistant"):
             try:
-                if base_url:
-                    client = OpenAI(api_key=api_key, base_url=base_url)
-                else:
-                    client = OpenAI(api_key=api_key)
+                client = create_client(api_key, base_url)
                 messages = [{"role": "system", "content": filled_prompt}] + st.session_state.sandbox_messages
                 response = client.chat.completions.create(
                     model=model,
-                    messages=messages,
-                    temperature=0.7
+                    messages=messages
                 )
                 reply = response.choices[0].message.content
                 st.markdown(reply)
                 st.session_state.sandbox_messages.append({"role": "assistant", "content": reply})
             except Exception as e:
-                st.error(f"Execution Error: {e}")
+                st.error(f"Request failed: {type(e).__name__}")
